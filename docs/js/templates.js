@@ -14,14 +14,16 @@ import { FONTS } from './textrender.js';
 import { S, CARD, T, PAL } from './tpl-kit.js';
 import { MORE_TEMPLATES } from './templates-more.js';
 import { PRO_TEMPLATES } from './templates-pro.js';
+import { STUDIO_TEMPLATES } from './templates-studio.js';
 import { TEMPLATE_STOCK } from './stock-catalog.js';
 
-export const CATEGORIES = ['All', 'Social', 'Business', 'Finance', 'Lifestyle', 'Luxury', 'Cinematic', 'Energy', 'Events'];
+export const CATEGORIES = ['All', 'Social', 'Business', 'Finance', 'Lifestyle', 'Luxury', 'Cinematic', 'Tech', 'Education', 'Travel', 'Energy', 'Events'];
 
 /* ----- tiny constructors live in tpl-kit.js ----- */
 
 export const TEMPLATES = [
   /* the polished, genre-specific edits come first (see templates-pro.js) */
+  ...STUDIO_TEMPLATES,
   ...PRO_TEMPLATES,
 
   /* ================================================================= SOCIAL */

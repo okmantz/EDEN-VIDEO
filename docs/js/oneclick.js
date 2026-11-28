@@ -9,20 +9,21 @@ import { fetchStockFile, keysOf, hasStock } from './stock.js';
 import { MUSIC } from './synth.js';
 import { lookPicker } from './ui/looks.js';
 import { RATIOS } from './model.js';
+import { userKey } from './session.js';
 
-const KEY = 'eden.oneclick.v2';
+const key = () => userKey('oneclick.v2');
 const DEFAULTS = {
   style: 'viral', plan: null, captionPos: 'bottom', captionScale: 1, model: 'accurate', ratio: 'auto', applyBrand: true, outro: false, stock: true,
   review: true, glossary: '', language: 'auto',
 };
 const preset = (id) => STYLE_PRESETS.find((s) => s.id === id) || STYLE_PRESETS[0];
 const load = () => {
-  let o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
+  let o = {}; try { o = JSON.parse(localStorage.getItem(key()) || '{}'); } catch { /* ignore */ }
   o = { ...DEFAULTS, ...o };
   o.plan = { ...preset(o.style).plan, ...(o.plan || {}) };
   return o;
 };
-const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* ignore */ } };
+const save = (o) => { try { localStorage.setItem(key(), JSON.stringify(o)); } catch { /* ignore */ } };
 
 const seg = (items, get, set) => {
   const el = h('div.seg');

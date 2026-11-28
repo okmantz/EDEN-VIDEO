@@ -115,7 +115,7 @@ export class Timeline {
     // wipe dynamic children (keep ruler/playhead/snap)
     for (const n of [...this.inner.children]) if (n !== this.ruler && n !== this.playhead && n !== this.snapLine) n.remove();
     this.headsIn.replaceChildren(); this.headsIn.style.height = this.totalH + 'px';
-    this._ruler(W);
+    this._ruler(W); this._beatMarks();
     this.laneEls = new Map();
     const count0 = p.tracks.reduce((a, t) => a + t.clips.length, 0);
     for (const L of this.layout) {
@@ -135,6 +135,13 @@ export class Timeline {
     if (!count) { this.empty.style.top = RULER + 'px'; this.inner.append(this.empty); } else this.empty.remove();
     this.updateSelection(); this.updatePlayhead(this.engine.t);
     this._buttons();
+  }
+
+  _beatMarks() {
+    const p = this.store.project; const list = [...(p.beats || []).map((t) => [t, 0]), ...(p.marks || []).map((t) => [t, 1])];
+    if (!list.length) return;
+    const step = list.length > 700 ? Math.ceil(list.length / 700) : 1;
+    list.forEach(([t, user], i) => { if (!user && i % step) return; this.inner.append(h('div.beatmark' + (user ? '.user' : ''), { style: { left: this.t2x(t) + 'px', height: Math.max(this.totalH, this.scroll.clientHeight) + 'px' } })); });
   }
 
   _ruler(W) {

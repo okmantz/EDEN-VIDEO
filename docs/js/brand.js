@@ -7,8 +7,9 @@ import { lookPicker } from './ui/looks.js';
 import { testKey, testPixabayKey } from './stock.js';
 import { MUSIC } from './synth.js';
 import { RATIOS } from './model.js';
+import { userKey } from './session.js';
 
-const KEY = 'eden.brand.v1';
+const key = () => userKey('brand.v1');
 export const DEFAULT_BRAND = () => ({
   name: '', handle: '', cta: 'Follow for more', primary: '#6FF2C6', secondary: '#101418', accent: '#FFD24A', text: '#FFFFFF', font: 'Montserrat',
   logo: null, logoPos: 'top_right', logoSize: 'medium', showHandle: true, apply: true, theme: true,
@@ -28,9 +29,9 @@ const POS = [['top_left', 'Top left'], ['top_right', 'Top right'], ['bottom_left
 const GENTLE = ['ambient', 'lofi', 'piano', 'corporate', 'ukulele'];
 
 export function loadBrand() {
-  try { return { ...DEFAULT_BRAND(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_BRAND(); }
+  try { return { ...DEFAULT_BRAND(), ...JSON.parse(localStorage.getItem(key()) || '{}') }; } catch { return DEFAULT_BRAND(); }
 }
-export function saveBrand(b) { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* storage full or blocked */ } }
+export function saveBrand(b) { try { localStorage.setItem(key(), JSON.stringify(b)); } catch { /* storage full or blocked */ } }
 export const isConfigured = (b) => !!(b.name || b.handle || b.logo || b.primary.toLowerCase() !== DEFAULT_BRAND().primary.toLowerCase());
 export const fontWeight = (id) => FONTS.find((f) => f.id === id)?.w || 800;
 

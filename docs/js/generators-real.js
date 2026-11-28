@@ -4,7 +4,7 @@
 // Helpers from generators.js are available: hash, hash21, hash22, noise, fbm, rot2, luma, hsv2rgb, star, bokeh, PI, uRes, uT.
 
 /** Shared helpers for every realistic scene. */
-const REAL = `
+export const REAL = `
 float vignette(vec2 uv,float k){ vec2 q=uv-.5; return clamp(1.-k*dot(q,q)*2.4,0.,1.); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 // Filmic finish: exposure, tone curve, vignette, and fine grain that changes every frame.
@@ -17,7 +17,7 @@ float sat01(float x){ return clamp(x,0.,1.); }
 `;
 
 /* ------------------------------------------------------------------------------------------------ city skyline family */
-const SKYLINE = `
+export const SKYLINE = `
 // One layer of a skyline: buildings with stepped crowns, spires, floors of lit windows and atmospheric haze.
 vec4 bLayer(vec2 p,float t,float sc,float spd,float base,float hmax,float seed,float winH,vec3 fogC,float fog,float lit,float sunk){
  float x=p.x*sc+t*spd*sc+seed; float id=floor(x); float fx=fract(x);

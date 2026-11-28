@@ -5,6 +5,12 @@ import { AudioBank, builtinMedia } from './audio.js';
 import { loadBrand, saveBrand, applyTheme, brandDialog, isConfigured } from './brand.js';
 import { oneClickDialog } from './oneclick.js';
 import { showShell } from './ui/shell.js';
+import { Accounts } from './accounts.js';
+import { studioMenu, installStudio } from './studio.js';
+import { startReminders, notify } from './social.js';
+import { openPlanner } from './ui/planner.js';
+import { Library } from './library.js';
+import { requireAccount } from './ui/auth.js';
 import { MediaLibrary, Storage } from './media.js';
 import { Engine } from './engine.js';
 import { loadFonts, mergeText, TEXT_PRESETS } from './textrender.js';
@@ -80,6 +86,7 @@ class App {
     this.isMobile = isMobile();
     this.modal = modal; this.toast = toast;
     this.store = new Store();
+    installStudio(this);
     this.bank = new AudioBank();
     this.lib = new MediaLibrary(this.bank);
     this.tool = null;
@@ -102,8 +109,15 @@ class App {
     window.addEventListener('popstate', () => this.onPop());
     window.addEventListener('online', () => this.refreshStatus());
     window.addEventListener('offline', () => { this.refreshStatus(); toast('You are offline. EDEN keeps working.'); });
+    // Local account first: everything saved (projects, brand, templates) belongs to whoever is signed in.
+    let user = null;
+    try { user = await Accounts.resume(); } catch (e) { console.warn('account resume failed', e); }
+    if (!user) { $('loading').classList.add('gone'); setTimeout(() => $('loading')?.remove(), 600); user = await requireAccount(this); initBrand(); }
+    this.user = user;
+    clearInterval(this._remind); this._remind = startReminders((p) => { toast(`Time to post: ${p.title}`, 'ok', 9000, { label: 'Open', fn: () => openPlanner(this) }); notify('Time to post', p.title); });
     await this.showHome();
-    $('loading').classList.add('gone'); setTimeout(() => $('loading').remove(), 600);
+    $('loading')?.classList.add('gone'); setTimeout(() => $('loading')?.remove(), 600);
+    if (user.guest) this.toast('Guest mode: your work is saved on this device. Create an account any time from the Account tab.', '', 5200);
     Storage.persist();
     this.registerSW();
     // Home-screen shortcut: "New project" opens the new-project dialog straight away.
@@ -239,6 +253,7 @@ class App {
       h('button.btn.ghost.icon', { title: 'Back to projects', on: { click: () => this.goHome() } }, icon('back', 22)),
       h('div.name', h('div.title-wrap', this.titleInput, this.saveState)),
       this.ratioBtn, h('div.vsep'), this.undoBtn, this.redoBtn,
+      h('button.btn.ghost.sm.studio-btn', { title: 'Studio tools', on: { click: () => studioMenu(this) } }, icon('effects', 18), h('span', 'Studio')),
       h('button.btn.ghost.icon.desktop-only', { title: 'Help and shortcuts (?)', on: { click: () => this.helpDialog() } }, icon('help', 20)),
       h('button.btn.primary.export', { title: 'Export video', on: { click: () => this.exportDialog() } }, icon('export', 18), h('span', 'Export')));
     // transport
@@ -760,6 +775,7 @@ class App {
     const url = URL.createObjectURL(out.blob);
     const vid = h('video', { src: url, controls: true, playsInline: true, style: { width: '100%', maxHeight: '46vh', borderRadius: '12px', background: '#000' } });
     const acts = [{ label: 'Done', ghost: true, onClick: () => { URL.revokeObjectURL(url); } }];
+    acts.unshift({ label: 'Schedule post', keep: true, onClick: async () => { try { const r = await Library.add(this, [file]); openPlanner(this, { tab: 'new', assetId: r[0]?.id, title: this.store.project.name }); } catch (e) { console.error(e); toast('Could not save it to your library', 'err'); } } });
     if (navigator.canShare?.({ files: [file] })) acts.unshift({ label: 'Share', keep: true, onClick: async () => { try { await navigator.share({ files: [file], title: name }); } catch {} } });
     acts.push({ label: 'Download', primary: true, keep: true, onClick: () => downloadBlob(out.blob, name) });
     modal({ title: 'Your video is ready', lead: `${out.W}×${out.H} · ${out.fps} fps · ${fmtBytes(out.blob.size)}${out.audio === 'opus' ? ' · Opus audio' : ''}`, body: vid, actions: acts, dismiss: false });

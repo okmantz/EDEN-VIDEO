@@ -3,6 +3,8 @@
 import { GLSL_COMMON } from './effects.js';
 import { EXTRA_GENERATORS } from './generators-extra.js';
 import { REAL_GENERATORS } from './generators-real.js';
+import { CINE_GENERATORS } from './generators-cine.js';
+import { CINE2_GENERATORS } from './generators-cine2.js';
 
 export const GENRES = [
   { id: 'nature', name: 'Nature' }, { id: 'city', name: 'City & Night' }, { id: 'tech', name: 'Tech & Business' },
@@ -444,6 +446,8 @@ vec3 gen(vec2 uv,vec2 p,float t){
  return col; }`),
   ...EXTRA_GENERATORS,
   ...REAL_GENERATORS,
+  ...CINE_GENERATORS,
+  ...CINE2_GENERATORS,
 ];
 
 export const genById = (id) => GENERATORS.find((g) => g.id === id);

@@ -111,6 +111,8 @@ export function snapPoints(p, ignoreIds = new Set(), playhead = null) {
   const pts = [0];
   if (playhead != null) pts.push(playhead);
   for (const t of p.tracks) for (const c of t.clips) { if (ignoreIds.has(c.id)) continue; pts.push(c.start, end(c)); }
+  if (p.beats) pts.push(...p.beats);
+  if (p.marks) pts.push(...p.marks);
   return pts;
 }
 

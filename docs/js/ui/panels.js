@@ -11,12 +11,16 @@ import { RATIOS } from '../model.js';
 import { stockBrowser } from './stockui.js';
 import { hasStock } from '../stock.js';
 import { loadBrand } from '../brand.js';
+import { beatsPanel } from './beatpanel.js';
+import { libraryView } from './librarypanel.js';
+import { Library } from '../library.js';
 
 export const TOOLS = [
   { id: 'media', name: 'Media', icon: 'media' }, { id: 'broll', name: 'B-roll', icon: 'broll' }, { id: 'audio', name: 'Audio', icon: 'audio' },
   { id: 'text', name: 'Text', icon: 'text' }, { id: 'stickers', name: 'Stickers', icon: 'sticker' }, { id: 'effects', name: 'Effects', icon: 'effects' },
   { id: 'transitions', name: 'Transitions', icon: 'transitions' }, { id: 'filters', name: 'Filters', icon: 'filters' }, { id: 'captions', name: 'Captions', icon: 'captions' },
   { id: 'canvas', name: 'Canvas', icon: 'canvas' },
+  { id: 'beats', name: 'Beats', icon: 'beat' },
 ];
 
 const EMOJI = {
@@ -64,8 +68,16 @@ export class Panels {
     return wrap;
   }
 
+  p_beats() { return beatsPanel(this.app, this.state); }
+
   // ------------------------------------------------------------ media
   p_media() {
+    const { app, state } = this; const tab = (state.mediaTab ||= 'project');
+    const seg = h('div.seg', ...[['project', 'This project'], ['library', 'My library']].map(([id, n]) => h('button' + (tab === id ? '.on' : ''), { type: 'button', on: { click: () => { state.mediaTab = id; app.refreshPanel(); } } }, n)));
+    if (tab === 'library') return h('div', seg, h('div', { style: { height: '12px' } }), libraryView(app, state, 'all'));
+    const inner = this._projectMedia(); inner.prepend(seg, h('div', { style: { height: '12px' } })); return inner;
+  }
+  _projectMedia() {
     const { app } = this; const p = app.store.project;
     const wrap = h('div');
     const pick = h('input', { type: 'file', accept: 'video/*,image/*,audio/*,.mp4,.mov,.m4v,.webm,.mp3,.wav,.m4a', multiple: true, hidden: true, on: { change: (e) => { app.importFiles([...e.target.files]); e.target.value = ''; } } });
@@ -85,6 +97,7 @@ export class Panels {
       const card = h('button.card', { title: 'Add to timeline', on: { click: () => app.store.appendMedia(m) } }, im,
         h('span.tag', m.kind === 'image' ? 'PHOTO' : fmtDur(m.duration)), h('span.add', icon('plus', 15)), h('div.lb', m.name));
       if (m.kind !== 'audio') card.append(h('span', { style: { position: 'absolute', left: '6px', top: '6px', width: '26px', height: '26px', borderRadius: '50%', background: 'rgba(6,8,11,.75)', display: 'grid', placeItems: 'center' }, title: 'Add as overlay (picture-in-picture)', on: { click: (e) => { e.stopPropagation(); app.addOverlay(m); } } }, icon('layers', 14)));
+      if (m.kind !== 'audio') card.append(h('span', { role: 'button', tabindex: 0, title: 'Save to my library', style: { position: 'absolute', right: '6px', top: '6px', width: '26px', height: '26px', borderRadius: '50%', background: 'rgba(6,8,11,.75)', display: 'grid', placeItems: 'center' }, on: { click: async (e) => { e.stopPropagation(); try { await Library.addFromProject(app, m); app.toast('Saved to your library', 'ok'); } catch (err) { app.toast(err.message || 'Could not save it', 'err'); } } } }, icon('download', 13)));
       grid.append(card);
     }
     wrap.append(grid);
@@ -97,9 +110,9 @@ export class Panels {
     const { app, state } = this;
     if (!state.brollTab) state.brollTab = hasStock(loadBrand()) ? 'real' : 'anim';
     const wrap = h('div');
-    const seg = h('div.seg', ...[['real', 'Real footage'], ['anim', 'Animated']].map(([id, n]) => h('button' + (state.brollTab === id ? '.on' : ''), { type: 'button', on: { click: () => { state.brollTab = id; app.refreshPanel(); } } }, n)));
+    const seg = h('div.seg', ...[['real', 'Real footage'], ['anim', 'Animated'], ['mine', 'My b-roll']].map(([id, n]) => h('button' + (state.brollTab === id ? '.on' : ''), { type: 'button', on: { click: () => { state.brollTab = id; app.refreshPanel(); } } }, n)));
     wrap.append(seg, h('div', { style: { height: '12px' } }));
-    wrap.append(state.brollTab === 'real' ? this._stock() : this._animated());
+    wrap.append(state.brollTab === 'real' ? this._stock() : state.brollTab === 'mine' ? libraryView(app, state, 'bro') : this._animated());
     return wrap;
   }
   _stock() {
@@ -138,7 +151,7 @@ export class Panels {
       if (!gens.length) list.append(h('div.noresult', { style: { gridColumn: '1/-1' } }, `No matches for “${state.q.broll}”`));
     };
     draw();
-    wrap.append(h('div.hint', `${GENERATORS.length} animated backgrounds, including ${GENERATORS.filter((g) => g.real).length} realistic scenes (skylines, cash, charts, rain, Earth). Rendered live in any aspect ratio, royalty-free, they work offline and loop.`), this._search('broll', 'Search backgrounds', draw), chips, list);
+    wrap.append(h('div.hint', `${GENERATORS.length} animated backgrounds, including ${GENERATORS.filter((g) => g.real).length} realistic scenes (skylines, gold, cash, aerial city, ocean, mountains, storms, space, marble). Rendered live in any aspect ratio, royalty-free, they work offline and loop.`), this._search('broll', 'Search backgrounds', draw), chips, list);
     return wrap;
   }
 

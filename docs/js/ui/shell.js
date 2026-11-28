@@ -11,10 +11,13 @@ import { hasStock, keysOf, fetchStockFile } from '../stock.js';
 import { logoFile } from '../brand.js';
 import { lazyPoster, LivePreview } from '../tplpreview.js';
 import { builtinMedia } from '../audio.js';
+import { Accounts } from '../accounts.js';
+import { myTemplatesSection } from './usertplui.js';
+import { viewAccount, avatar } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const MEDIA = 'video/*,image/*,.mp4,.mov,.m4v,.webm,.jpg,.jpeg,.png,.webp,.heic';
-const TABS = [['home', 'Home', 'home'], ['templates', 'Templates', 'templates'], ['projects', 'Projects', 'folder'], ['brand', 'Brand', 'palette']];
+const TABS = [['home', 'Home', 'home'], ['templates', 'Templates', 'templates'], ['projects', 'Projects', 'folder'], ['brand', 'Brand', 'palette'], ['account', 'Account', 'user']];
 
 const ago = (t) => {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
@@ -42,10 +45,10 @@ export async function showShell(app, tab) {
 
   const side = h('aside.side', h('div.brand', logoMark(34), h('div', h('b', 'EDEN'), h('span', 'STUDIO'))),
     h('button.btn.primary.lg.sidecta', { on: { click: () => createSheet(app) } }, icon('plus', 19), 'Create'),
-    h('nav', TABS.map(([k, l, ic]) => h('button.nav' + (k === tab ? '.on' : ''), { on: { click: () => go(k) }, 'aria-current': k === tab ? 'page' : null }, icon(ic, 19), h('span', l)))),
-    h('div.sp'), h('button.nav.small', { on: { click: () => app.helpDialog() } }, icon('help', 18), h('span', 'Help')),
+    h('nav', TABS.filter((t) => t[0] !== 'account').map(([k, l, ic]) => h('button.nav' + (k === tab ? '.on' : ''), { on: { click: () => go(k) }, 'aria-current': k === tab ? 'page' : null }, icon(ic, 19), h('span', l)))),
+    h('div.sp'), userChip(go, tab), h('button.nav.small', { on: { click: () => app.helpDialog() } }, icon('help', 18), h('span', 'Help')),
     h('button.nav.small.inst', { hidden: true, on: { click: () => app.install() } }, icon('download', 18), h('span', 'Install app')));
-  const bar = h('nav.tabbar', { 'aria-label': 'Main' }, ...TABS.slice(0, 2).map(tabBtn), h('button.create', { 'aria-label': 'Create', on: { click: () => createSheet(app) } }, icon('plus', 24)), ...TABS.slice(2).map(tabBtn));
+  const bar = h('nav.tabbar.six', { 'aria-label': 'Main' }, ...TABS.slice(0, 2).map(tabBtn), h('button.create', { 'aria-label': 'Create', on: { click: () => createSheet(app) } }, icon('plus', 24)), ...TABS.slice(2).map(tabBtn));
   function tabBtn([k, l, ic]) { return h('button.tab' + (k === tab ? '.on' : ''), { on: { click: () => go(k) }, 'aria-current': k === tab ? 'page' : null }, icon(ic, 21), h('span', l)); }
 
   const main = h('main.main', { id: 'shellMain' });
@@ -53,9 +56,15 @@ export async function showShell(app, tab) {
   app.installBtn = side.querySelector('.inst');
   app.updateInstallUI();
 
-  const view = { home: viewHome, templates: viewTemplates, projects: viewProjects, brand: viewBrand }[tab];
+  const view = { home: viewHome, templates: viewTemplates, projects: viewProjects, brand: viewBrand, account: viewAccount }[tab];
   main.append(await view(app, go));
   main.scrollTop = 0;
+}
+
+/** Who is signed in, at the bottom of the sidebar. */
+function userChip(go, tab) {
+  const u = Accounts.user; if (!u) return h('span');
+  return h('button.userchip' + (tab === 'account' ? '.on' : ''), { type: 'button', title: 'Your account', 'aria-label': 'Your account', on: { click: () => go('account') } }, avatar(u, 30), h('div', h('b', u.display), h('small', u.guest ? 'Guest · tap to save' : '@' + u.username)));
 }
 
 /** The "Create" sheet: every way to start, in one place. */
@@ -153,7 +162,8 @@ async function viewTemplates(app, go) {
   };
   const search = h('label.search', icon('search', 17), h('input', { type: 'search', placeholder: 'Search templates', 'aria-label': 'Search templates', on: { input: (e) => { q = e.target.value.trim().toLowerCase(); draw(); } } }));
   draw();
-  return h('div.view.v-tpl', h('header.vh', h('div', h('h1', 'Templates'), h('p', 'Pick a design, drop in your clips, change the words. Done.')), search), chips, grid);
+  const mine = h('div'); myTemplatesSection(app, go).then((el) => mine.replaceWith(el)).catch(() => {});
+  return h('div.view.v-tpl', h('header.vh', h('div', h('h1', 'Templates'), h('p', 'Pick a design, drop in your clips, change the words. Done.')), search), mine, chips, grid);
 }
 
 /** The fill-in screen for one template. */

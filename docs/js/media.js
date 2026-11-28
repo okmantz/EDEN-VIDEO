@@ -1,10 +1,11 @@
 // Media library + persistence (IndexedDB): imported files, projects, thumbnails.
 import { uid, clamp } from './util.js';
+import { currentUid } from './session.js';
 
 const DB_NAME = 'eden-studio';
-const DB_VER = 1;
+const DB_VER = 2;
 let dbp = null;
-function db() {
+export function db() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VER);
@@ -13,9 +14,15 @@ function db() {
       if (!d.objectStoreNames.contains('blobs')) { const s = d.createObjectStore('blobs', { keyPath: 'id' }); s.createIndex('pid', 'pid'); }
       if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'id' });
+      // v2: local accounts, per-project version history, each account's saved media library and its own templates
+      if (!d.objectStoreNames.contains('accounts')) d.createObjectStore('accounts', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('versions')) { const s = d.createObjectStore('versions', { keyPath: 'id' }); s.createIndex('pid', 'pid'); }
+      if (!d.objectStoreNames.contains('assets')) { const s = d.createObjectStore('assets', { keyPath: 'id' }); s.createIndex('uid', 'uid'); }
+      if (!d.objectStoreNames.contains('usertpl')) { const s = d.createObjectStore('usertpl', { keyPath: 'id' }); s.createIndex('uid', 'uid'); }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('EDEN is open in another tab. Close it and reload.'));
   });
   return dbp;
 }
@@ -31,25 +38,39 @@ async function tx(store, mode, fn) {
     t.onabort = () => reject(t.error);
   });
 }
-const idbGet = (store, key) => tx(store, 'readonly', (s) => s.get(key));
-const idbPut = (store, val) => tx(store, 'readwrite', (s) => s.put(val));
-const idbDel = (store, key) => tx(store, 'readwrite', (s) => s.delete(key));
-const idbAll = (store) => tx(store, 'readonly', (s) => s.getAll());
+export const idbGet = (store, key) => tx(store, 'readonly', (s) => s.get(key));
+export const idbPut = (store, val) => tx(store, 'readwrite', (s) => s.put(val));
+export const idbDel = (store, key) => tx(store, 'readwrite', (s) => s.delete(key));
+export const idbAll = (store) => tx(store, 'readonly', (s) => s.getAll());
+
+/** Does this stored record belong to the signed-in account? Records with no owner are treated as visible only when nobody is signed in. */
+const mine = (r) => (r.uid ? r.uid === currentUid() : !currentUid());
 
 export const Storage = {
-  async saveProject(p, extra = {}) { return idbPut('projects', { id: p.id, name: p.name, updated: p.updated, ratio: p.canvas.ratio, data: JSON.stringify(p), ...extra }); },
-  async loadProject(id) { const r = await idbGet('projects', id); return r ? JSON.parse(r.data) : null; },
-  async listProjects() { const all = await idbAll('projects'); return all.map(({ data, ...m }) => m).sort((a, b) => b.updated - a.updated); },
+  /** Projects belong to the signed-in account. A project saved before accounts existed has no owner and is visible only until it is claimed. */
+  async saveProject(p, extra = {}) {
+    const prev = await idbGet('projects', p.id);
+    const uidv = prev?.uid ?? currentUid();
+    return idbPut('projects', { ...(prev ? { thumb: prev.thumb, duration: prev.duration } : {}), id: p.id, name: p.name, updated: p.updated, ratio: p.canvas.ratio, data: JSON.stringify(p), uid: uidv, ...extra });
+  },
+  async loadProject(id) { const r = await idbGet('projects', id); return r && mine(r) ? JSON.parse(r.data) : null; },
+  async listProjects() { const all = await idbAll('projects'); return all.filter(mine).map(({ data, ...m }) => m).sort((a, b) => b.updated - a.updated); },
+  async listLegacyProjects() { const all = await idbAll('projects'); return all.filter((r) => !r.uid).map(({ data, ...m }) => m); },
+  async claimLegacyProjects(uidv) { const all = await idbAll('projects'); let n = 0; for (const r of all) if (!r.uid) { r.uid = uidv; await idbPut('projects', r); n++; } return n; },
   async setThumb(id, thumb, duration) { const r = await idbGet('projects', id); if (r) { r.thumb = thumb; r.duration = duration; await idbPut('projects', r); } },
   async deleteProject(id) {
+    const r = await idbGet('projects', id);
+    if (r && !mine(r)) return;
     await idbDel('projects', id);
     const d = await db();
-    await new Promise((res) => {
-      const t = d.transaction('blobs', 'readwrite'); const s = t.objectStore('blobs'); const idx = s.index('pid');
-      const rq = idx.openKeyCursor(IDBKeyRange.only(id));
-      rq.onsuccess = () => { const c = rq.result; if (c) { s.delete(c.primaryKey); c.continue(); } };
-      t.oncomplete = res; t.onerror = res;
-    });
+    for (const store of ['blobs', 'versions']) {
+      await new Promise((res) => {
+        const t = d.transaction(store, 'readwrite'); const s = t.objectStore(store); const idx = s.index('pid');
+        const rq = idx.openKeyCursor(IDBKeyRange.only(id));
+        rq.onsuccess = () => { const c = rq.result; if (c) { s.delete(c.primaryKey); c.continue(); } };
+        t.oncomplete = res; t.onerror = res;
+      });
+    }
   },
   async putBlob(id, pid, blob, name) { return idbPut('blobs', { id, pid, blob, name, type: blob.type }); },
   async getBlob(id) { const r = await idbGet('blobs', id); return r ? r.blob : null; },
