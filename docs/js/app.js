@@ -7,6 +7,7 @@ import { oneClickDialog } from './oneclick.js';
 import { showShell } from './ui/shell.js';
 import { Accounts } from './accounts.js';
 import { studioMenu, installStudio } from './studio.js';
+import { moveToFolderDialog } from './ui/projects.js';
 import { startReminders, notify } from './social.js';
 import { openPlanner } from './ui/planner.js';
 import { Library } from './library.js';
@@ -184,7 +185,8 @@ class App {
     this.menu(r.right - 210, r.bottom + 6, [
       { label: 'Open', icon: 'play', fn: () => this.openProject(p.id) },
       { label: 'Rename', icon: 'pen', fn: () => this.renameProject(p) },
-      { label: 'Duplicate', icon: 'copy', fn: () => this.duplicateProject(p) }, '-',
+      { label: 'Duplicate', icon: 'copy', fn: () => this.duplicateProject(p) },
+      { label: 'Move to folder', icon: 'folder', fn: () => moveToFolderDialog(this, p, () => this.showHome()) }, '-',
       { label: 'Delete', icon: 'trash', danger: true, fn: () => this.confirmDelete(p) }]);
   }
   renameProject(p) {
@@ -209,7 +211,7 @@ class App {
         const nid = uid('med'); await Storage.putBlob(nid, np.id, blob, m.name);
         json = json.split(m.id).join(nid);
       }
-      await Storage.saveProject(JSON.parse(json), { thumb: meta.thumb, duration: meta.duration });
+      await Storage.saveProject(JSON.parse(json), { thumb: meta.thumb, duration: meta.duration, folder: meta.folder });
       toast('Project duplicated', 'ok'); this.showHome();
     } catch (e) { console.error(e); toast('Could not duplicate that project', 'err'); }
   }

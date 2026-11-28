@@ -28,7 +28,7 @@ export const Social = {
   posts: () => read().posts.sort((a, b) => a.when - b.when),
   addProfile({ platform: pid, handle }) { const d = read(); const p = { id: uid('soc'), platform: pid, handle: handle.replace(/^@/, '').trim() }; d.profiles.push(p); write(d); return p; },
   removeProfile(id) { const d = read(); d.profiles = d.profiles.filter((p) => p.id !== id); d.posts.forEach((x) => { x.profiles = x.profiles.filter((i) => i !== id); }); write(d); },
-  savePost(post) { const d = read(); const i = d.posts.findIndex((p) => p.id === post.id); const rec = { id: post.id || uid('post'), status: 'scheduled', created: Date.now(), ...post }; if (i >= 0) d.posts[i] = { ...d.posts[i], ...rec }; else d.posts.push(rec); write(d); return rec; },
+  savePost(post) { const d = read(); const i = post.id ? d.posts.findIndex((p) => p.id === post.id) : -1; if (i >= 0) { d.posts[i] = { ...d.posts[i], ...post }; write(d); return d.posts[i]; } const rec = { status: 'scheduled', created: Date.now(), ...post, id: post.id || uid('post') }; d.posts.push(rec); write(d); return rec; },
   removePost(id) { const d = read(); d.posts = d.posts.filter((p) => p.id !== id); write(d); },
   markPosted(id) { const d = read(); const p = d.posts.find((x) => x.id === id); if (p) { p.status = 'posted'; p.postedAt = Date.now(); write(d); } },
   due() { const now = Date.now(); return read().posts.filter((p) => p.status === 'scheduled' && p.when <= now && !p.reminded); },

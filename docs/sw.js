@@ -2,7 +2,7 @@
 //  - Pre-caches the whole app (code, icons, fonts) so it opens and edits fully offline.
 //  - Code (HTML/JS/CSS) is network-first, so a new deploy shows up on the next open; the cache is the offline fallback.
 //  - Fonts, icons and images are cache-first.
-const VERSION = 'eden-studio-v9';
+const VERSION = 'eden-studio-v10';
 const CORE = [
  "./",
  "assets/icons/apple-touch-icon.png",
@@ -16,12 +16,16 @@ const CORE = [
  "css/fonts.css",
  "css/stock.css",
  "css/account.css",
+ "css/polish.css",
  "index.html",
  "js/app.js",
  "js/session.js",
  "js/accounts.js",
  "js/backup.js",
  "js/studio.js",
+ "js/folders.js",
+ "js/ui/projects.js",
+ "js/ui/calendar.js",
  "js/beats.js",
  "js/library.js",
  "js/usertpl.js",

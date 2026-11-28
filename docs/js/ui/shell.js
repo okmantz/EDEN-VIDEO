@@ -12,12 +12,14 @@ import { logoFile } from '../brand.js';
 import { lazyPoster, LivePreview } from '../tplpreview.js';
 import { builtinMedia } from '../audio.js';
 import { Accounts } from '../accounts.js';
+import { viewProjects as projectsView, projCard } from './projects.js';
+import { viewCalendar } from './calendar.js';
 import { myTemplatesSection } from './usertplui.js';
 import { viewAccount, avatar } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const MEDIA = 'video/*,image/*,.mp4,.mov,.m4v,.webm,.jpg,.jpeg,.png,.webp,.heic';
-const TABS = [['home', 'Home', 'home'], ['templates', 'Templates', 'templates'], ['projects', 'Projects', 'folder'], ['brand', 'Brand', 'palette'], ['account', 'Account', 'user']];
+const TABS = [['home', 'Home', 'home'], ['templates', 'Templates', 'templates'], ['projects', 'Projects', 'folder'], ['calendar', 'Calendar', 'calendar'], ['brand', 'Brand', 'palette'], ['account', 'Account', 'user']];
 
 const ago = (t) => {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
@@ -48,7 +50,7 @@ export async function showShell(app, tab) {
     h('nav', TABS.filter((t) => t[0] !== 'account').map(([k, l, ic]) => h('button.nav' + (k === tab ? '.on' : ''), { on: { click: () => go(k) }, 'aria-current': k === tab ? 'page' : null }, icon(ic, 19), h('span', l)))),
     h('div.sp'), userChip(go, tab), h('button.nav.small', { on: { click: () => app.helpDialog() } }, icon('help', 18), h('span', 'Help')),
     h('button.nav.small.inst', { hidden: true, on: { click: () => app.install() } }, icon('download', 18), h('span', 'Install app')));
-  const bar = h('nav.tabbar.six', { 'aria-label': 'Main' }, ...TABS.slice(0, 2).map(tabBtn), h('button.create', { 'aria-label': 'Create', on: { click: () => createSheet(app) } }, icon('plus', 24)), ...TABS.slice(2).map(tabBtn));
+  const bar = h('nav.tabbar.six', { 'aria-label': 'Main' }, ...TABS.slice(0, 2).map(tabBtn), h('button.create', { 'aria-label': 'Create', on: { click: () => createSheet(app) } }, icon('plus', 24)), ...TABS.slice(2).filter((t) => t[0] !== 'brand').map(tabBtn));
   function tabBtn([k, l, ic]) { return h('button.tab' + (k === tab ? '.on' : ''), { on: { click: () => go(k) }, 'aria-current': k === tab ? 'page' : null }, icon(ic, 21), h('span', l)); }
 
   const main = h('main.main', { id: 'shellMain' });
@@ -56,7 +58,7 @@ export async function showShell(app, tab) {
   app.installBtn = side.querySelector('.inst');
   app.updateInstallUI();
 
-  const view = { home: viewHome, templates: viewTemplates, projects: viewProjects, brand: viewBrand, account: viewAccount }[tab];
+  const view = { home: viewHome, templates: viewTemplates, projects: (a) => projectsView(a, createSheet), calendar: viewCalendar, brand: viewBrand, account: viewAccount }[tab];
   main.append(await view(app, go));
   main.scrollTop = 0;
 }
@@ -283,29 +285,6 @@ function openTemplate(app, t) {
 }
 
 /* ======================================================================================================== projects */
-function projCard(app, p) {
-  const open = () => app.openProject(p.id);
-  return h('div.pcard', { tabindex: 0, role: 'button', 'aria-label': 'Open ' + p.name, on: { click: open, keydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } },
-    h('div.th', { style: p.thumb ? `--img:url("${p.thumb}")` : '' }, p.thumb ? h('div.pic') : icon('film', 28, 'ph-ic'), h('span.badge', p.duration ? fmtDur(p.duration) : 'Empty'), p.ratio ? h('span.badge.r', p.ratio) : null),
-    h('button.more', { 'aria-label': 'Project options', on: { click: (e) => { e.stopPropagation(); app.projectMenu(p, e); } } }, icon('dots', 16)),
-    h('div.meta', h('b', p.name), h('span', ago(p.updated))));
-}
-async function viewProjects(app) {
-  const [list, est] = await Promise.all([Storage.listProjects().catch(() => []), Storage.estimate()]);
-  app.statusRow = h('div.status-row');
-  const install = h('div.install-card', h('div.ci', icon('phone', 22)), h('div', h('b', 'Install EDEN Studio'), h('span', 'Add it to your home screen for a full-screen app that works offline.')), h('button.btn.sm.primary', { on: { click: () => app.install() } }, 'Install'));
-  app.installCard = install;
-  const v = h('div.view.v-proj',
-    h('header.vh', h('div', h('h1', 'Projects'), h('p', list.length ? `${list.length} saved on this device` : 'Everything you make is saved here, automatically.')), h('button.btn.primary', { on: { click: () => createSheet(app) } }, icon('plus', 17), 'New')),
-    install,
-    list.length ? h('div.pgrid', list.map((p) => projCard(app, p))) : h('div.empty.big', icon('film', 26), h('b', 'No projects yet'), h('small', 'Try Edit for me or pick a template to get going.'), h('button.btn.primary', { on: { click: () => createSheet(app) } }, 'Create something')),
-    est?.quota ? h('div.storage', h('div', `Local storage: ${fmtBytes(est.usage || 0)} used of ${fmtBytes(est.quota)}`), h('div.meter', h('i', { style: { width: Math.max(1, Math.min(100, ((est.usage || 0) / est.quota) * 100)) + '%' } })),
-      h('small', 'Projects and media live in this browser. Clearing site data deletes them, so export videos you want to keep.')) : null,
-    app.statusRow);
-  app.refreshStatus(); app.updateInstallUI();
-  return v;
-}
-
 /* ======================================================================================================== brand */
 async function viewBrand(app) {
   const b = loadBrand();

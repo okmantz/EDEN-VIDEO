@@ -95,6 +95,11 @@ export async function viewAccount(app, go) {
       h('p.au-note', 'Projects, footage, your brand, version history, templates and library are kept in this browser, tied to this account.')),
 
     h('section.acct-card',
+      h('h3', 'Brand kit'),
+      h('p.au-note', 'Your name, colors, font and logo. Edit for me, templates and end cards all use them.'),
+      h('div.row', h('button.btn', { type: 'button', on: { click: () => go('brand') } }, icon('palette', 16), ' Open brand kit'))),
+
+    h('section.acct-card',
       h('h3', 'Publish planner'),
       h('p.au-note', 'Add your social profiles, schedule posts, get reminders and share with one tap. EDEN keeps no logins and sends nothing to a server.'),
       h('div.row', h('button.btn.primary', { type: 'button', on: { click: () => openPlanner(app) } }, icon('send', 16), ' Open planner'))),

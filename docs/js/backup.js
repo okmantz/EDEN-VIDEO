@@ -2,6 +2,7 @@
 // Layout: "EDENPACK" · version byte · header length (uint32, little-endian) · header JSON · media bytes, back to back.
 // The media is attached as Blob slices, so even a large library is never loaded into memory at once.
 import { Social } from './social.js';
+import { Folders } from './folders.js';
 import { Session } from './session.js';
 import { db, idbAll, idbGet, idbPut, Storage } from './media.js';
 import { loadBrand, saveBrand } from './brand.js';
@@ -38,6 +39,7 @@ export async function exportAccount(onProgress = () => {}) {
     header.assets.push({ ...meta, size: blob?.size || 0, off: blob ? attach(blob) : -1 });
   }
   header.social = Social.exportData();
+  header.folders = await Folders.list();
   header.templates = (await idbAll('usertpl')).filter((x) => x.uid === user.id).map(({ uid: _u, ...t }) => { void _u; return t; });
 
   const hb = new TextEncoder().encode(JSON.stringify(header));
@@ -100,6 +102,7 @@ export async function importBackup(file, { brand = true, onProgress = () => {} }
   }
   let nTpl = 0;
   for (const t of header.templates || []) { const clash = await idbGet('usertpl', t.id); await idbPut('usertpl', { ...t, id: clash ? uid('utpl') : t.id, uid: user.id }); nTpl++; }
+  try { await Folders.merge(header.folders); } catch (e) { console.warn('folders restore', e); }
   try { Social.importData(header.social); } catch (e) { console.warn('social restore', e); }
   if (brand && header.brand) { const cur = loadBrand(); saveBrand({ ...cur, ...header.brand, pexelsKey: cur.pexelsKey, pixabayKey: cur.pixabayKey }); }
   onProgress('Done', 1);

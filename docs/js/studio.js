@@ -94,11 +94,40 @@ export function studioMenu(app) {
   const m = app.modal({ title: 'Studio tools', lead: 'Extras that run on your device and stay in your account.', dismiss: true, body: h('div.studio-list',
     btn('Script to Video', 'Paste a script. Get scenes with matching b-roll and on-screen text.', () => { m.close(); scriptDialog(app); }),
     btn('Save as template', 'Keep this edit as a reusable template in your account.', () => { m.close(); saveTemplateDialog(app); }),
+    btn('Platform check', 'Check length, shape, captions and sound against TikTok, Reels, Shorts and YouTube before you post.', () => { m.close(); platformCheck(app); }),
+    btn('Save thumbnail', 'Save the frame at the playhead as a PNG for covers and thumbnails.', () => { m.close(); saveThumbnail(app); }),
     btn('Schedule a post', 'Plan posts, get reminders and share to your social accounts.', () => { m.close(); openPlanner(app); }),
     btn('Version history', 'Save a snapshot or go back to an earlier version of this project.', () => { m.close(); versionsDialog(app); }),
     btn('Magic Resize', 'Make copies of this project in other sizes (Reels, YouTube, square, portrait).', () => { m.close(); resizeDialog(app); }),
     btn('Export captions (.srt)', 'Download your caption or text track as a subtitle file.', () => { m.close(); exportSrt(app); })),
     actions: [{ label: 'Close', ghost: true }] });
+}
+
+const LIMITS = [['TikTok', 600, 'v'], ['Instagram Reels', 180, 'v'], ['YouTube Shorts', 180, 'v'], ['YouTube', 43200, 'h'], ['X', 140, 'a']];
+function platformCheck(app) {
+  const p = app.store.project; const dur = projectDuration(p); const r = p.canvas.w / p.canvas.h;
+  const shape = r < 0.8 ? 'v' : r > 1.2 ? 'h' : 's';
+  const hasText = p.tracks.some((t) => t.kind === 'text' && t.clips.length);
+  const hasCaps = captionsToSrt(p).length > 0;
+  const hasAudio = p.tracks.some((t) => t.clips.some((c) => c.kind === 'audio' || (c.kind === 'video' && c.volume !== 0)));
+  const row = (ok, text) => h('div.pf-row' + (ok ? '.ok' : '.warn'), h('i', ok ? '✓' : '!'), h('span', text));
+  const body = h('div.pf',
+    h('div.sub', 'Length and shape'),
+    ...LIMITS.map(([n, max, want]) => { const okLen = dur <= max; const okShape = want === 'a' || want === shape || (want === 'h' && shape === 'h'); return row(okLen && okShape, `${n}: ${okLen ? 'length fits' : `too long (limit ${Math.round(max / 60 * 10) / 10} min)`}${okShape ? '' : want === 'v' ? '. Needs a 9:16 vertical frame.' : '. Needs a 16:9 frame.'}`); }),
+    h('div.sub', 'Content'),
+    row(hasCaps, hasCaps ? 'Captions or on-screen text present' : 'No captions. Most viewers watch muted, so add them.'),
+    row(hasText || dur < 3, hasText ? 'Has a text hook or title' : 'No text on screen. A hook in the first second helps retention.'),
+    row(hasAudio, hasAudio ? 'Has sound' : 'No audio track. Add music or a voice.'),
+    row(dur >= 3, dur >= 3 ? `Runtime ${dur.toFixed(1)}s` : 'Under 3 seconds. Most platforms prefer a bit longer.'),
+    row(Math.min(p.canvas.w, p.canvas.h) >= 720, `Resolution ${p.canvas.w}x${p.canvas.h}`));
+  app.modal({ title: 'Platform check', lead: 'A quick pre-flight. Guidance only: platform limits change.', body, dismiss: true, actions: [{ label: 'Done', ghost: true }] });
+}
+
+async function saveThumbnail(app) {
+  app.engine.renderNow();
+  const blob = await new Promise((res) => app.engine.canvas.toBlob(res, 'image/png'));
+  if (!blob) { app.toast('Could not capture the frame', 'err'); return; }
+  downloadBlob(blob, safeName(app.store.project.name) + '-thumbnail.png'); app.toast('Thumbnail saved', 'ok');
 }
 
 function exportSrt(app) {

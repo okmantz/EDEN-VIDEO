@@ -51,7 +51,7 @@ export const Storage = {
   async saveProject(p, extra = {}) {
     const prev = await idbGet('projects', p.id);
     const uidv = prev?.uid ?? currentUid();
-    return idbPut('projects', { ...(prev ? { thumb: prev.thumb, duration: prev.duration } : {}), id: p.id, name: p.name, updated: p.updated, ratio: p.canvas.ratio, data: JSON.stringify(p), uid: uidv, ...extra });
+    return idbPut('projects', { ...(prev ? { thumb: prev.thumb, duration: prev.duration, folder: prev.folder } : {}), id: p.id, name: p.name, updated: p.updated, ratio: p.canvas.ratio, data: JSON.stringify(p), uid: uidv, ...extra });
   },
   async loadProject(id) { const r = await idbGet('projects', id); return r && mine(r) ? JSON.parse(r.data) : null; },
   async listProjects() { const all = await idbAll('projects'); return all.filter(mine).map(({ data, ...m }) => m).sort((a, b) => b.updated - a.updated); },
